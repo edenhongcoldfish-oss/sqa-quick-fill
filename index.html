@@ -275,6 +275,34 @@ function errors(){
   if (k === 'allergens') ['fish','crust','other'].forEach(function(x){ if (S.types[x] && S.copies[x] && !LATIN.test(S.copies[x].product)) e['prod-' + x] = LMSG; });
   return e;
 }
+var KNOWN = ['Sockeye salmon','Coho salmon','Chinook salmon','Chum salmon','Pink salmon','Spot prawn','Dungeness crab','Snow crab','Halibut','Sablefish','Black cod','Rockfish','Yelloweye rockfish','Lingcod','Albacore tuna','Herring','Sea urchin','Geoduck'];
+function lev(a, b){ var m = [], i, j; for (i = 0; i <= a.length; i++) { m[i] = [i]; } for (j = 0; j <= b.length; j++) m[0][j] = j; for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i-1][j] + 1, m[i][j-1] + 1, m[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return m[a.length][b.length]; }
+function odd(v){
+  v = String(v || '').trim(); if (!v) return false;
+  if ((v.match(/[A-Za-z]/g) || []).length < 2) return true;
+  if (/(.)\1{3,}/i.test(v)) return true;
+  if (/asdf|qwer|zxcv|jkl;|hjkl|sdfg|dfgh/i.test(v)) return true;
+  return v.split(/[^A-Za-z]+/).some(function(w){
+    if (w.length >= 4 && !/[aeiouy]/i.test(w)) return true;
+    if (/[^aeiou\W\d_]{6,}/i.test(w)) return true;
+    return w.length >= 10 && (w.match(/[aeiou]/gi) || []).length / w.length < 0.2;
+  });
+}
+function warnings(){
+  var k = STEPS[S.step], w = [];
+  function chk(label, v){ if (odd(v)) w.push(label + ': "' + String(v).trim() + '" looks odd.'); }
+  if (k === 'you') chk('Business name', S.company);
+  if (k === 'papers' && S.certs.other) chk('Certificate name', S.certOther);
+  if (k === 'sign') { chk('Name', S.person); chk('Position', S.position); }
+  if (k === 'allergens') ['fish','crust','other'].forEach(function(t){
+    if (!(S.types[t] && S.copies[t])) return; var v = S.copies[t].product.trim(); if (!v) return;
+    if (odd(v)) { w.push('Product: "' + v + '" looks odd.'); return; }
+    var lv = v.toLowerCase(), best = null, bd = 99;
+    KNOWN.forEach(function(n){ var d = lev(lv, n.toLowerCase()); if (d < bd) { bd = d; best = n; } });
+    if (best && bd > 0 && bd <= 2 && lv.length >= 6) w.push('Product: "' + v + '". Did you mean ' + best + '?');
+  });
+  return w;
+}
 function valid(){ return Object.keys(errors()).length === 0; }
 function E(key){ return '<div class="err" data-e="' + key + '" role="alert" hidden></div>'; }
 function paintErrs(){
@@ -346,7 +374,7 @@ function view(){
     if (miss.length) h += '<div class="note">Not filled in yet: ' + miss.join(', ') + '. Southside asks for every line in full detail. Go back to add them.</div>';
     h += '<button type="button" class="btn on" id="make" style="width:100%;text-align:center">Create my SQA PDF</button><p class="hint" id="msg" role="status"></p>';
   }
-  if (k !== 'role' && k !== 'review') h = '<div class="err top" data-e="__top" role="alert" hidden></div>' + h;
+  if (k !== 'role' && k !== 'review') h = '<div class="err top" data-e="__top" role="alert" hidden></div><div class="note" id="wbox" role="status" hidden></div>' + h;
   stage.innerHTML = h;
   document.getElementById('prog').style.width = ((S.step + 1) / STEPS.length * 100) + '%';
   backB.style.visibility = S.step === 0 ? 'hidden' : 'visible';
@@ -404,7 +432,10 @@ stage.addEventListener('input', function(e){
   else if (t.dataset.prod) { S.copies[t.dataset.prod].product = t.value; if (S.showErr) paintErrs(); }
 });
 nextB.addEventListener('click', function(){
-  if (valid()) { if (S.step < STEPS.length - 1) { S.showErr = false; S.step++; view(); window.scrollTo(0, 0); } return; }
+  if (valid()) {
+    var wl = warnings(), sig = wl.join('|');
+    if (wl.length && S.warnAck !== sig) { S.warnAck = sig; var wb = document.getElementById('wbox'); if (wb) { wb.innerHTML = '<b>Please check your spelling</b><br>' + wl.map(esc).join('<br>') + '<br>Fix it, or tap Next again if it is correct.'; wb.hidden = false; wb.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return; }
+    if (S.step < STEPS.length - 1) { S.showErr = false; S.warnAck = null; S.step++; view(); window.scrollTo(0, 0); } return; }
   S.showErr = true; var first = paintErrs(); var top = stage.querySelector('.err.top'); var tgt = first || top;
   if (tgt) tgt.scrollIntoView({ block: 'center', behavior: 'smooth' });
 });
