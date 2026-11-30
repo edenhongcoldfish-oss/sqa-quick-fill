@@ -420,10 +420,12 @@ stage.addEventListener('click', function(e){
     var blob = new Blob([bytes], { type: 'application/pdf' });
     var file = null; try { file = new File([blob], name, { type: 'application/pdf' }); } catch (x) {}
     var url = URL.createObjectURL(blob);
+    var subj0 = 'SQA form - ' + (S.company.trim() || 'Supplier');
     var can = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
     var h = '';
-    if (can) h += '<button type="button" class="btn on" id="shmail" style="width:100%;text-align:center;margin-top:10px">Send by e-mail</button><button type="button" class="btn on" id="shmsg" style="width:100%;text-align:center;margin-top:10px">Send by message</button><p class="hint">A list of apps opens. For e-mail pick Gmail or Outlook, then type laura@southsideprocessing.ca in To (copy it below). For message pick Messenger, KakaoTalk or Messages. The PDF is attached for you.</p>';
+    if (can) h += '<button type="button" class="btn on" id="shmail" style="width:100%;text-align:center;margin-top:10px">Send by e-mail</button><button type="button" class="btn on" id="shmsg" style="width:100%;text-align:center;margin-top:10px">Send by message</button><p class="hint">A list of apps opens. For e-mail pick Gmail or Outlook, then type laura@southsideprocessing.ca in To (copy it below). For message pick WhatsApp, Messenger or Messages. The PDF is attached for you.</p>';
     h += '<div class="card" style="margin-top:12px"><div class="hint">Send to</div><div class="q" style="word-break:break-all">laura@southsideprocessing.ca</div><button type="button" class="btn" id="cpmail" style="margin-top:8px;min-height:44px;padding:8px 14px">Copy e-mail address</button></div>';
+    h += '<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="mailto:laura@southsideprocessing.ca?subject=' + encodeURIComponent(subj0) + '&body=' + encodeURIComponent('My filled SQA form is attached.') + '">Open a new e-mail to Laura</a><p class="hint">No Gmail in the list? Save the PDF first, then tap this. It opens your mail app with the address filled in. Attach the saved PDF yourself.</p>';
     h += '<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px" download="' + name + '" href="' + url + '">Save the PDF to this phone</a>';
     msg.innerHTML = '<span class="ok">Your PDF is ready.</span> Send it to Southside. Papers you did not attach in the form go with it.' + h;
     var subj = 'SQA form - ' + (S.company.trim() || 'Supplier');
