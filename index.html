@@ -114,6 +114,7 @@ var SQA = (function () {
             page.drawLine({ start: { x: cx - r, y: y + r }, end: { x: cx + r, y: y - r }, thickness: 1.8, color: ink });
           }
           function T(page, text, x, bottom, maxW, size) {
+            text = String(text || '').replace(/[^\x20-\x7E\u00A0-\xFF]/g, '');
             if (!text) return;
             var f = reg, sz = fit(f, text, size || 9, maxW);
             page.drawText(text, { x: x, y: H - bottom + 2.5, size: sz, font: f, color: ink });
@@ -250,6 +251,7 @@ function copyList(){
   ['fish','crust','other'].forEach(function(t){ if (S.types[t] && S.copies[t]) { var c = S.copies[t]; var g = c.grid.map(function(r){ return r.slice(); }); if (t === 'crust' && !R().grid && S.sulph === true) g[10] = [true,true,true]; out.push({ type: t, label: names[t], product: c.product ? c.product : names[t], grid: g }); } });
   return out;
 }
+var LATIN = /^[\x20-\x7E\u00A0-\xFF]*$/, LMSG = 'Use English letters and numbers only. The form is in English.';
 function errors(){
   var k = STEPS[S.step], e = {};
   if (k === 'you') { if (S.company.trim().length < 2) e.company = 'Enter your ' + (S.role === 'fisherman' ? 'vessel or business name.' : 'business name.'); if (!String(S.date).trim()) e.date = 'Enter the date.'; }
@@ -268,6 +270,9 @@ function errors(){
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(S.email).trim())) e.email = 'Enter a valid e-mail.';
     if (!S.sig) e.sig = 'Sign with your finger.';
   }
+  var chk = { you: ['company','date'], papers: ['certOther'], sign: ['cfv','address','person','position','phone','email'] }[k] || [];
+  chk.forEach(function(f){ if (!LATIN.test(String(S[f] || ''))) e[f] = LMSG; });
+  if (k === 'allergens') ['fish','crust','other'].forEach(function(x){ if (S.types[x] && S.copies[x] && !LATIN.test(S.copies[x].product)) e['prod-' + x] = LMSG; });
   return e;
 }
 function valid(){ return Object.keys(errors()).length === 0; }
