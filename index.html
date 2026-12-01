@@ -184,7 +184,7 @@ var SQA = (function () {
           // page 1 + 2
           T(pages[0], s.company, 90, 212, 185, 9.5);
           (s.boxes || []).forEach(function (n) {
-            if (P1[n]) X(pages[0], 36 + 9, P1[n] + 9);
+            if (P1[n]) { X(pages[0], 36 + 9, P1[n] + 9); if (s.roleName) { var rl = s.roleName, rw = bold.widthOfTextAtSize(rl, 8.5); pages[0].drawText(rl, { x: 560 - rw, y: H - P1[n] + 3, size: 8.5, font: bold, color: ink }); } }
             else if (P2[n]) X(pages[1], P2[n][0] + 9, P2[n][1] + 9);
           });
           // page 3
@@ -376,7 +376,9 @@ function R(){
 }
 function fu(){ var l = []; if (S.roles.farmed) l.push(4, 5); if (S.roles.fisherman || S.roles.supplier || S.roles.wild) l.push(12); if (S.q.q7 === 'yes') l.push(8); return l.sort(function(x,y){return x-y;}); }
 function seg(id, val, opts){ return '<div class="seg" data-seg="' + id + '">' + opts.map(function(o){ return '<button type="button" data-v="' + o[0] + '" class="' + (String(val) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
-function ticked(){ var a = []; QS.forEach(function(it){ if (it.box && vis(it) && S.q[it.k] === 'yes') a.push(it.box); }); fu().forEach(function(n){ if (S.asked[n] === 'yes') a.push(n); }); return a.sort(function(x,y){return x-y;}); }
+var BOXROLE = { 1: ['supplier','wild','farmed'], 2: ['supplier','wild','farmed'], 3: ['fisherman'] };
+function boxOk(n){ if (!BOXROLE[n]) return true; var ids = sel(); return ids.some(function(id){ return BOXROLE[n].indexOf(id) > -1; }); }
+function ticked(){ var a = []; QS.forEach(function(it){ if (it.box && vis(it) && boxOk(it.box) && S.q[it.k] === 'yes') a.push(it.box); }); fu().forEach(function(n){ if (S.asked[n] === 'yes') a.push(n); }); return a.sort(function(x,y){return x-y;}); }
 function mkGrid(type){ var g = []; for (var i = 0; i < 12; i++) g.push([false,false,false]); if (type === 'fish') g[5] = [true,true,true]; if (type === 'crust') g[6] = [true,true,true]; return g; }
 function setType(t, on){
   S.types[t] = on;
@@ -592,7 +594,7 @@ stage.addEventListener('click', function(e){
   var sigBytes = null;
   if (S.sigData) sigBytes = b64ToBytes(S.sigData.split(',')[1]);
   var cl = copyList();
-  var st = { company: S.company.trim(), date: S.date, boxes: ticked(), docs: S.docs.slice(), certs: S.certs, labelNA: S.labels === 'no', copies: cl.map(function(c){ return { product: c.product, grid: c.grid }; }), yn: S.yn.map(function(v){ return v === 'yes' ? true : v === 'no' ? false : 'na'; }), cfv: S.cfv, address: S.address, person: S.person, position: S.position, phone: S.phone, email: S.email, signature: sigBytes };
+  var st = { company: S.company.trim(), date: S.date, boxes: ticked(), roleName: (ROLES[sel()[0]] || {}).name || '', docs: S.docs.slice(), certs: S.certs, labelNA: S.labels === 'no', copies: cl.map(function(c){ return { product: c.product, grid: c.grid }; }), yn: S.yn.map(function(v){ return v === 'yes' ? true : v === 'no' ? false : 'na'; }), cfv: S.cfv, address: S.address, person: S.person, position: S.position, phone: S.phone, email: S.email, signature: sigBytes };
   st.certs = Object.assign({}, S.certs, { otherText: S.certOther });
   st.supp = { company: S.company.trim(), date: S.date, vrn: S.vrn, products: S.products, declaration: DECL,
     roles: Object.keys(ROLES).map(function(id){ return { label: ROLES[id].name, v: S.roles[id] ? 'yes' : 'no' }; }),
