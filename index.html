@@ -629,6 +629,76 @@ stage.addEventListener('click', function(e){
   }).catch(function(err){ clearInterval(timer); msg.textContent = 'Could not make the PDF (' + (err && err.message ? err.message : err) + '). Go back, check your answers and try again.'; });
   }, 60);
 });
+/* ---------- REVIEW MODE (?review=1): senior reviewers add comments, no PDF ---------- */
+var BUILD = 'v16';
+var REVIEW = /[?&]review=1/.test(location.search);
+if (REVIEW) (function(){
+  var KEY = 'sqa_review_' + BUILD, C = {}, who = '';
+  try { var raw = JSON.parse(localStorage.getItem(KEY) || '{}'); C = raw.c || {}; who = raw.who || ''; } catch (e) {}
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify({ c: C, who: who })); } catch (e) {} }
+  var IMP = []; try { IMP = JSON.parse(localStorage.getItem(KEY + '_imp') || '[]'); } catch (e) {}
+  function saveImp(){ try { localStorage.setItem(KEY + '_imp', JSON.stringify(IMP)); } catch (e) {} }
+  var _err = errors; errors = function(){ return {}; };
+  var _warn = warnings; warnings = function(){ return []; };
+  var TITLES = { role: 'Role', you: 'Your business', qs: 'Questions', papers: 'Papers and certificates', labels: 'Labels', allergens: 'Allergens', aq: 'Allergen questions', sign: 'Contact and signature', review: 'Check and save' };
+  function screen(){ var k = STEPS[S.step]; return (TITLES[k] || k) + (subCount(k) > 1 ? ' (' + (S.sub + 1) + '/' + subCount(k) + ')' : '') + (sel().length ? ' · ' + R().name : ''); }
+  function snip(el){ var qq = el.querySelector && el.querySelector('.q'); if (qq && !el.querySelector('.rvhost')) { var qc = qq.cloneNode(true); return qc.textContent.replace(/\s+/g, ' ').trim().slice(0, 140); } var c = el.cloneNode(true); c.querySelectorAll('.rvbtn,.rvbox,.err,button,input,textarea').forEach(function(n){ n.remove(); }); return c.textContent.replace(/\s+/g, ' ').trim().slice(0, 140); }
+  function keyOf(tgt){ return screen() + ' || ' + tgt; }
+  function count(){ return Object.keys(C).filter(function(k){ return C[k] && C[k].trim(); }).length; }
+  function bar(){ var b = document.getElementById('rvcount'); if (b) b.textContent = 'Comments (' + count() + ')'; }
+  function addBox(host, tgt){
+    var k = keyOf(tgt), btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'rvbtn'; btn.textContent = C[k] ? 'Edit comment' : 'Add comment';
+    var box = document.createElement('div'); box.className = 'rvbox'; box.hidden = !C[k];
+    var ta = document.createElement('textarea'); ta.placeholder = 'What should change here?'; ta.value = C[k] || ''; ta.rows = 3;
+    ta.addEventListener('input', function(){ C[k] = ta.value; save(); btn.textContent = ta.value.trim() ? 'Edit comment' : 'Add comment'; bar(); });
+    box.appendChild(ta);
+    btn.addEventListener('click', function(ev){ ev.stopPropagation(); box.hidden = !box.hidden; if (!box.hidden) ta.focus(); });
+    IMP.forEach(function(m){ if (m.item === tgt) { var n = document.createElement('div'); n.className = 'rvimp'; n.innerHTML = '<b>' + esc(m.who || 'Reviewer') + '</b> <small>(' + esc(m.screen) + ')</small><br>' + esc(m.comment).replace(/\n/g, '<br>'); host.appendChild(n); } });
+    host.appendChild(btn); host.appendChild(box);
+  }
+  function decorate(){
+    var st = document.getElementById('stage');
+    if (STEPS[S.step] === 'review') {
+      st.innerHTML = '<h1>End of the form</h1><div class="card"><div class="q">Review mode: the PDF is not made here.</div><p class="hint">Tap "Comments" at the top to read, copy or send all your comments.</p></div>';
+    }
+    var h1 = st.querySelector('h1'); if (h1) { var d = document.createElement('div'); d.className = 'rvhost'; h1.insertAdjacentElement('afterend', d); addBox(d, 'Whole screen: ' + h1.textContent); }
+    st.querySelectorAll('.card, .note').forEach(function(c){ var t = snip(c); if (!t) return; var d = document.createElement('div'); d.className = 'rvhost'; c.appendChild(d); addBox(d, t); });
+    var role = st.querySelector('.big'); if (role) { var d2 = document.createElement('div'); d2.className = 'rvhost'; role.insertAdjacentElement('afterend', d2); addBox(d2, 'The four role buttons'); }
+    bar();
+  }
+  var _view = view; view = function(){ _view(); decorate(); };
+  var css = document.createElement('style');
+  css.textContent = '.rvbtn{font:inherit;font-size:13px;font-weight:600;margin-top:10px;padding:6px 12px;border-radius:999px;border:1px dashed var(--accent);background:transparent;color:var(--accent);cursor:pointer}.rvimp{margin-top:10px;padding:10px;border-radius:8px;background:#fff3c4;color:#4a3b00;font-size:14px;border-left:4px solid #c9a100}.rvbox textarea{width:100%;margin-top:8px;font:inherit;padding:10px;border-radius:8px;border:2px solid var(--accent);background:var(--bg);color:var(--ink);box-sizing:border-box}.rvtop{position:sticky;top:0;z-index:20;background:#fff3c4;color:#4a3b00;padding:8px 12px;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between}.rvtop button{font:inherit;font-weight:700;padding:8px 14px;border-radius:999px;border:0;background:#4a3b00;color:#fff;cursor:pointer}#rvpanel{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:16px;box-sizing:border-box}#rvpanel textarea{width:100%;min-height:50vh;font:13px/1.4 monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card,#fff);color:var(--ink);box-sizing:border-box}#rvpanel input{width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);margin:6px 0 12px;box-sizing:border-box}#rvpanel .row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}#rvpanel .row button{font:inherit;font-weight:700;padding:12px 16px;border-radius:10px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer}';
+  document.head.appendChild(css);
+  var top = document.createElement('div'); top.className = 'rvtop';
+  top.innerHTML = '<span><b>DRAFT FOR REVIEW</b> Tap "Add comment" on anything that should change. When done, press Comments, then Save file.</span><button type="button" id="rvcount">Comments (0)</button>';
+  document.body.insertBefore(top, document.body.firstChild);
+  function data(){ var a = []; Object.keys(C).forEach(function(k){ if (!C[k] || !C[k].trim()) return; var p = k.split(' || '); a.push({ screen: p[0], item: p.slice(1).join(' || '), comment: C[k].trim() }); }); return { app: 'SQA Quick Fill review', version: BUILD, reviewer: who || '', date: iso, comments: a }; }
+  function fname(){ return 'SQA-review-' + (who || 'reviewer').replace(/[^A-Za-z0-9]+/g, '-') + '-' + iso + '.json'; }
+  function report(){
+    var lines = ['SQA Quick Fill review comments', 'Form version: ' + BUILD, 'Reviewer: ' + (who || '(name not given)'), 'Date: ' + iso, ''];
+    var n = 0; Object.keys(C).forEach(function(k){ if (!C[k] || !C[k].trim()) return; n++; var p = k.split(' || '); lines.push(n + '. Screen: ' + p[0], '   Item: ' + p.slice(1).join(' || '), '   Comment: ' + C[k].trim().replace(/\n/g, '\n   '), ''); });
+    if (!n) lines.push('(no comments yet)');
+    return lines.join('\n');
+  }
+  document.getElementById('rvcount').addEventListener('click', function(){
+    var p = document.createElement('div'); p.id = 'rvpanel';
+    p.innerHTML = '<h1>Your comments</h1><label>Your name</label><input id="rvwho" value="' + esc(who) + '" placeholder="Name"><textarea id="rvtxt" readonly></textarea><div class="row"><button type="button" id="rvsave">Save file</button><button type="button" id="rvshare">Share file</button><button type="button" id="rvcopy">Copy text</button><button type="button" id="rvload">Load a comments file</button><button type="button" id="rvclose">Back to form</button></div><input type="file" id="rvfile" accept=".json,application/json" hidden><p class="hint" id="rvmsg"></p>';
+    document.body.appendChild(p);
+    var tx = p.querySelector('#rvtxt'); function refresh(){ tx.value = report(); } refresh();
+    p.querySelector('#rvwho').addEventListener('input', function(e){ who = e.target.value; save(); refresh(); });
+    var m = p.querySelector('#rvmsg');
+    p.querySelector('#rvcopy').onclick = function(){ tx.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} if (navigator.clipboard) navigator.clipboard.writeText(tx.value).then(function(){ m.textContent = 'Copied. Paste it into an e-mail or message.'; }, function(){ m.textContent = ok ? 'Copied.' : 'Select the text and copy it.'; }); else m.textContent = ok ? 'Copied.' : 'Select the text and copy it.'; };
+    function blobFile(){ return new File([JSON.stringify(data(), null, 2)], fname(), { type: 'application/json' }); }
+    p.querySelector('#rvsave').onclick = function(){ var f = blobFile(), a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); m.textContent = 'Saved as ' + f.name + '. Send this file back.'; };
+    p.querySelector('#rvshare').onclick = function(){ var f = blobFile(); if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: 'SQA review comments' }).catch(function(){}); else if (navigator.share) navigator.share({ title: 'SQA review comments', text: tx.value }).catch(function(){}); else m.textContent = 'Sharing is not available here. Use Save file.'; };
+    p.querySelector('#rvload').onclick = function(){ p.querySelector('#rvfile').click(); };
+    p.querySelector('#rvfile').onchange = function(e){ var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function(){ try { var d = JSON.parse(rd.result); var n = 0; (d.comments || []).forEach(function(c){ IMP.push({ who: d.reviewer, screen: c.screen, item: c.item, comment: c.comment }); n++; }); saveImp(); m.textContent = 'Loaded ' + n + ' comments from ' + (d.reviewer || 'a reviewer') + '. They show under each item.'; } catch (x) { m.textContent = 'That file could not be read.'; } }; rd.readAsText(f); };
+    p.querySelector('#rvclose').onclick = function(){ p.remove(); view(); };
+  });
+})();
+
 view();
 </script>
 </body></html>
