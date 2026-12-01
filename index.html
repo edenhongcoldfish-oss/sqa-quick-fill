@@ -391,7 +391,7 @@ var LATIN = /^[\x20-\x7E\u00A0-\xFF]*$/, LMSG = 'Use English letters and numbers
 function errors(){
   var k = STEPS[S.step], e = {};
   if (k === 'role') { if (!sel().length) e.rolesany = 'Pick Yes for at least one.'; }
-  else if (k === 'you') { if (S.company.trim().length < 2) e.company = 'Enter your business name.'; if (!String(S.date).trim()) e.date = 'Enter the date.'; if (S.roles.fisherman && !S.vrn.trim()) e.vrn = 'Enter your VRN #.'; if (!S.products.trim()) e.products = 'Enter the product name.'; }
+  else if (k === 'you') { if (S.company.trim().length < 2) e.company = 'Enter your business name.'; if (!String(S.date).trim()) e.date = 'Enter the date.'; if (!S.vrn.trim()) e.vrn = 'Enter your VRN #, or N/A if you have no vessel.'; if (!S.products.trim()) e.products = 'Enter the product name.'; }
   else if (k === 'qs' || k === 'aq') { curUnits(k).forEach(function(u){
     if (u.kind === 'q') { if (!S.q[u.k]) e['q-' + u.k] = 'Pick one.'; if (u.k === 'q7' && S.q.q7 === 'yes' && !S.sfcr.trim()) e.sfcr = 'Enter your SFCR licence number.'; }
     else if (u.kind === 'ask') { if (!S.asked[u.n]) e['ask' + u.n] = 'Pick one.'; }
@@ -462,7 +462,7 @@ function view(){
     h = head('What do you do?', 'Pick one.') + '<div class="big">' + Object.keys(ROLES).map(function(id){ var r = ROLES[id]; return '<button type="button" class="btn ' + (S.roles[id] === true ? 'on' : '') + '" data-role="' + id + '">' + r.name + '<small>' + r.sub + '</small></button>'; }).join('') + '</div>' + E('rolesany');
   } else if (k === 'you') {
     h = head('Your business', 'Fill in every line.') + '<div class="card"><label class="f" for="company">Business name</label><input type="text" id="company" data-k="company" autocomplete="organization" value="' + esc(S.company) + '">' + E('company') +
-      (S.roles.fisherman ? '<label class="f" for="vrn">VRN # (Vessel Registration Number)</label><input type="text" id="vrn" data-k="vrn" value="' + esc(S.vrn) + '">' + E('vrn') : '') +
+      '<label class="f" for="vrn">VRN # (Vessel Registration Number)</label><input type="text" id="vrn" data-k="vrn" value="' + esc(S.vrn) + '">' + '<div class="help" style="margin:4px 2px 0;font-size:13px;opacity:.75">No vessel? Type N/A.</div>' + E('vrn') +
       '<label class="f" for="products">Product name</label><input type="text" id="products" data-k="products" value="' + esc(S.products) + '">' + E('products') +
       '<label class="f" for="date">Date</label><input type="text" id="date" data-k="date" value="' + esc(S.date) + '">' + E('date') + '</div>';
   } else if (k === 'qs') {
@@ -594,7 +594,7 @@ stage.addEventListener('click', function(e){
   var cl = copyList();
   var st = { company: S.company.trim(), date: S.date, boxes: ticked(), docs: S.docs.slice(), certs: S.certs, labelNA: S.labels === 'no', copies: cl.map(function(c){ return { product: c.product, grid: c.grid }; }), yn: S.yn.map(function(v){ return v === 'yes' ? true : v === 'no' ? false : 'na'; }), cfv: S.cfv, address: S.address, person: S.person, position: S.position, phone: S.phone, email: S.email, signature: sigBytes };
   st.certs = Object.assign({}, S.certs, { otherText: S.certOther });
-  st.supp = { company: S.company.trim(), date: S.date, vrn: S.roles.fisherman ? S.vrn : '', products: S.products, declaration: DECL,
+  st.supp = { company: S.company.trim(), date: S.date, vrn: S.vrn, products: S.products, declaration: DECL,
     roles: Object.keys(ROLES).map(function(id){ return { label: ROLES[id].name, v: S.roles[id] ? 'yes' : 'no' }; }),
     items: QS.filter(vis).map(function(it){ if (it.p) return { k: 'p', text: it.p, bold: !!it.bold }; return { k: 'q', text: (it.lead ? it.lead + ' ' : '') + it.t, v: S.q[it.k], na: it.na, after: it.k === 'q7' && S.q.q7 === 'yes' && S.sfcr.trim() ? 'SFCR Licence number: ' + S.sfcr.trim() : (it.k === 'q10' && S.q.q10 === 'yes' ? 'Please attach a picture of the additive label.' : '') }; }) };
   st.attachments = ['haccp','sqf','brc','msc','other'].filter(function(c){ return S.certs[c] && S.certFiles[c] && S.certFiles[c].bytes; }).map(function(c){ return { type: S.certFiles[c].type, bytes: S.certFiles[c].bytes }; });
