@@ -288,6 +288,13 @@ var QS = [
   { k: 'q10', t: 'Do you use additives that are for export only or restricted?', na: true, box: 13 },
   { k: 'q11', t: 'Share test results on request.', na: true, box: 11 }
 ];
+var QSET = { fisherman: ['q1','q2','q3','q8','q9','q10','q11'], supplier: ['q1','q2','q8','q9','q10','q11'], wild: ['q1','q2','q8','q9','q10','q11'], farmed: ['q1','q2','q6','q7','q8','q9','q10','q11'] };
+function vis(it){
+  var ids = Object.keys(ROLES).filter(function(id){ return S.roles[id] === true; });
+  if (it.k === 'p1') return ids.some(function(id){ return id !== 'farmed'; });
+  if (it.k === 'p2') return QS.some(function(x){ return x.na && vis(x); });
+  return ids.some(function(id){ return QSET[id].indexOf(it.k) > -1; });
+}
 var DECL = 'I hereby declare that we will adhere to SAFE FOOD FOR CANADIANS REGULATIONS (SFCR) standards and that the product(s) we deliver to Southside Processing Inc. / Coldfish Seafood Co. Inc. will also adhere to the guidelines below.';
 var PLAIN = {
   1: 'Cleaning and sanitation', 2: 'Product, ingredients and medications meet CFIA rules', 3: 'Wild catch fisherman (attach your fishing license)',
@@ -315,7 +322,7 @@ function R(){
 }
 function fu(){ var l = []; if (S.roles.farmed) l.push(4, 5); if (S.roles.fisherman || S.roles.supplier || S.roles.wild) l.push(12); if (S.q.q7 === 'yes') l.push(8); return l.sort(function(x,y){return x-y;}); }
 function seg(id, val, opts){ return '<div class="seg" data-seg="' + id + '">' + opts.map(function(o){ return '<button type="button" data-v="' + o[0] + '" class="' + (String(val) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
-function ticked(){ var a = []; QS.forEach(function(it){ if (it.box && S.q[it.k] === 'yes') a.push(it.box); }); fu().forEach(function(n){ if (S.asked[n] === true) a.push(n); }); return a.sort(function(x,y){return x-y;}); }
+function ticked(){ var a = []; QS.forEach(function(it){ if (it.box && vis(it) && S.q[it.k] === 'yes') a.push(it.box); }); fu().forEach(function(n){ if (S.asked[n] === true) a.push(n); }); return a.sort(function(x,y){return x-y;}); }
 function mkGrid(type){ var g = []; for (var i = 0; i < 12; i++) g.push([false,false,false]); if (type === 'fish') g[5] = [true,true,true]; if (type === 'crust') g[6] = [true,true,true]; return g; }
 function setType(t, on){
   S.types[t] = on;
@@ -331,7 +338,7 @@ function errors(){
   var k = STEPS[S.step], e = {};
   if (k === 'role') { if (!sel().length) e.rolesany = 'Pick Yes for at least one.'; }
   else if (k === 'you') { if (S.company.trim().length < 2) e.company = 'Enter your business name.'; if (!String(S.date).trim()) e.date = 'Enter the date.'; if (S.roles.fisherman && !S.vrn.trim()) e.vrn = 'Enter your VRN #.'; if (!S.products.trim()) e.products = 'Enter the product name.'; }
-  else if (k === 'qs') { QS.forEach(function(it){ if (it.k.charAt(0) === 'q' && !S.q[it.k]) e['q-' + it.k] = 'Pick one.'; }); if (S.q.q7 === 'yes' && !S.sfcr.trim()) e.sfcr = 'Enter your SFCR licence number.'; fu().forEach(function(n){ if (S.asked[n] !== true && S.asked[n] !== false) e['ask' + n] = 'Pick Yes or No.'; }); }
+  else if (k === 'qs') { QS.forEach(function(it){ if (it.k.charAt(0) === 'q' && vis(it) && !S.q[it.k]) e['q-' + it.k] = 'Pick one.'; }); if (S.q.q7 === 'yes' && !S.sfcr.trim()) e.sfcr = 'Enter your SFCR licence number.'; fu().forEach(function(n){ if (S.asked[n] !== true && S.asked[n] !== false) e['ask' + n] = 'Pick Yes or No.'; }); }
   else if (k === 'papers') { if (S.certs.other && !S.certOther.trim()) e.certOther = 'Enter the name of the certificate.'; Object.keys(S.certFiles).forEach(function(c){ if (S.certs[c] && S.certFiles[c] && S.certFiles[c].tooBig) e['file-' + c] = 'This file could not be added. Use a PDF or photo under 10 MB.'; }); }
   else if (k === 'labels') { if (S.labels === null) e.labels = 'Pick one.'; }
   else if (k === 'allergens') {
@@ -405,6 +412,7 @@ function view(){
   } else if (k === 'qs') {
     h = head('Declaration', DECL);
     QS.forEach(function(it){
+      if (!vis(it)) return;
       if (it.p) { h += '<div class="' + (it.bold ? 'note' : 'card') + '"' + (it.bold ? ' style="font-weight:700"' : '') + '>' + esc(it.p) + '</div>'; return; }
       var opts = it.na ? [['yes','YES'],['no','NO'],['na','N/A']] : [['yes','YES'],['no','NO']];
       h += '<div class="card"><div class="q">' + (it.lead ? '<b>' + esc(it.lead) + '</b> ' : '') + esc(it.t) + '</div>' + seg('q-' + it.k, S.q[it.k] || '', opts).replace('class="seg"', 'class="seg' + (it.na ? ' three' : '') + '"') + E('q-' + it.k);
@@ -541,7 +549,7 @@ stage.addEventListener('click', function(e){
   st.certs = Object.assign({}, S.certs, { otherText: S.certOther });
   st.supp = { company: S.company.trim(), date: S.date, vrn: S.roles.fisherman ? S.vrn : '', products: S.products, declaration: DECL,
     roles: Object.keys(ROLES).map(function(id){ return { label: ROLES[id].name, v: S.roles[id] ? 'yes' : 'no' }; }),
-    items: QS.map(function(it){ if (it.p) return { k: 'p', text: it.p, bold: !!it.bold }; return { k: 'q', text: (it.lead ? it.lead + ' ' : '') + it.t, v: S.q[it.k], na: it.na, after: it.k === 'q7' && S.q.q7 === 'yes' && S.sfcr.trim() ? 'SFCR Licence number: ' + S.sfcr.trim() : (it.k === 'q10' && S.q.q10 === 'yes' ? 'Please attach a picture of the additive label.' : '') }; }) };
+    items: QS.filter(vis).map(function(it){ if (it.p) return { k: 'p', text: it.p, bold: !!it.bold }; return { k: 'q', text: (it.lead ? it.lead + ' ' : '') + it.t, v: S.q[it.k], na: it.na, after: it.k === 'q7' && S.q.q7 === 'yes' && S.sfcr.trim() ? 'SFCR Licence number: ' + S.sfcr.trim() : (it.k === 'q10' && S.q.q10 === 'yes' ? 'Please attach a picture of the additive label.' : '') }; }) };
   st.attachments = ['haccp','sqf','brc','msc','other'].filter(function(c){ return S.certs[c] && S.certFiles[c] && S.certFiles[c].bytes; }).map(function(c){ return { type: S.certFiles[c].type, bytes: S.certFiles[c].bytes }; });
   SQA.buildPdf(PDFLib, b64ToBytes(PDF_B64), st).then(function(bytes){ clearInterval(timer);
     var name = 'SQA-' + (S.company.trim().replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'Supplier') + '.pdf';
