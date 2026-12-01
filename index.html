@@ -329,7 +329,7 @@ function copyList(){
 var LATIN = /^[\x20-\x7E\u00A0-\xFF]*$/, LMSG = 'Use English letters and numbers only. The form is in English.';
 function errors(){
   var k = STEPS[S.step], e = {};
-  if (k === 'role') { Object.keys(ROLES).forEach(function(id){ if (S.roles[id] !== true && S.roles[id] !== false) e['r-' + id] = 'Pick Yes or No.'; }); if (!Object.keys(e).length && !sel().length) e.rolesany = 'Pick Yes for at least one.'; }
+  if (k === 'role') { if (!sel().length) e.rolesany = 'Pick Yes for at least one.'; }
   else if (k === 'you') { if (S.company.trim().length < 2) e.company = 'Enter your business name.'; if (!String(S.date).trim()) e.date = 'Enter the date.'; if (S.roles.fisherman && !S.vrn.trim()) e.vrn = 'Enter your VRN #.'; if (!S.products.trim()) e.products = 'Enter the product name.'; }
   else if (k === 'qs') { QS.forEach(function(it){ if (it.k.charAt(0) === 'q' && !S.q[it.k]) e['q-' + it.k] = 'Pick one.'; }); if (S.q.q7 === 'yes' && !S.sfcr.trim()) e.sfcr = 'Enter your SFCR licence number.'; fu().forEach(function(n){ if (S.asked[n] !== true && S.asked[n] !== false) e['ask' + n] = 'Pick Yes or No.'; }); }
   else if (k === 'papers') { if (S.certs.other && !S.certOther.trim()) e.certOther = 'Enter the name of the certificate.'; Object.keys(S.certFiles).forEach(function(c){ if (S.certs[c] && S.certFiles[c] && S.certFiles[c].tooBig) e['file-' + c] = 'This file could not be added. Use a PDF or photo under 10 MB.'; }); }
@@ -396,7 +396,7 @@ function head(t, l){ return '<h1>' + t + '</h1>' + (l ? '<p class="lead">' + l +
 function view(){
   var k = STEPS[S.step], h = '';
   if (k === 'role') {
-    h = head('What do you do?', 'Answer Yes or No for each one. You can say Yes to more than one.') + Object.keys(ROLES).map(function(id){ var r = ROLES[id]; return '<div class="card"><div class="q">' + r.name + '</div><div class="hint">' + r.sub + '</div>' + seg('role-' + id, S.roles[id] === undefined ? '' : S.roles[id], [['true','YES'],['false','NO']]) + E('r-' + id) + '</div>'; }).join('') + E('rolesany');
+    h = head('What do you do?', 'Tap YES for what you do. You can pick more than one. Skip the rest.') + Object.keys(ROLES).map(function(id){ var r = ROLES[id]; return '<div class="card"><div class="q">' + r.name + '</div><div class="hint">' + r.sub + '</div>' + seg('role-' + id, S.roles[id] === undefined ? '' : S.roles[id], [['true','YES'],['false','NO']]) + E('r-' + id) + '</div>'; }).join('') + E('rolesany');
   } else if (k === 'you') {
     h = head('Your business', 'Fill in every line.') + '<div class="card"><label class="f" for="company">Business name</label><input type="text" id="company" data-k="company" autocomplete="organization" value="' + esc(S.company) + '">' + E('company') +
       (S.roles.fisherman ? '<label class="f" for="vrn">VRN # (Vessel Registration Number)</label><input type="text" id="vrn" data-k="vrn" value="' + esc(S.vrn) + '">' + E('vrn') : '') +
