@@ -48,6 +48,9 @@ nav button.go{flex:1;background:var(--accent);color:var(--accent-ink);border-col
 nav button[disabled]{opacity:.45}
 ul.sum{margin:0;padding-left:18px}
 .hint{font-size:13px;color:var(--muted)}
+.help{font-size:14px;color:var(--ink);margin:10px 0 0;line-height:1.45}
+.help b{font-weight:700}
+.pgn{font-size:13px;color:var(--muted);margin:0 0 8px}
 .cols{font-size:15px;color:var(--ink);line-height:1.5;margin:10px 0 6px}
 .cols b{font-weight:700}
 .seg.three button{padding:12px 4px}
@@ -225,6 +228,7 @@ var SQA = (function () {
                 (s.yn || []).forEach(function (a, q) {
                   if (a === true) X(pg, 509.5, YN[q]);
                   else if (a === false) X(pg, 569.5, YN[q]);
+                  else if (a === 'na') C(pg, 'N/A', 569.5, YN[q], 8);
                 });
                 T(pg, s.company, 236, 572, 160, 8.5);
                 T(pg, s.cfv, 497, 572, 55, 8.5);
@@ -276,9 +280,9 @@ var ROLES = {
   farmed:    { name: 'Farmed supplier', sub: 'I supply farmed seafood', docs: [0,2,6,7,8], grid: false, crust: 'I supply farmed crustaceans or shellfish' }
 };
 var QS = [
-  { k: 'q1', t: 'Cleaning and sanitation are implemented.', na: false, box: 1 },
-  { k: 'q2', t: 'Product, ingredients and medications meet CFIA regulation.', na: false, box: 2 },
-  { k: 'q3', t: 'Wild catch fisherman (attach your fishing license).', na: false, box: 3 },
+  { k: 'q1', t: 'Cleaning and sanitation are implemented.', na: true, box: 1 },
+  { k: 'q2', t: 'Product, ingredients and medications meet CFIA regulation.', na: true, box: 2 },
+  { k: 'q3', t: 'Wild catch fisherman (attach your fishing license).', na: true, box: 3 },
   { k: 'p1', p: 'We assure that Wild, Fresh, Live, Frozen or F.A.S (Frozen at Sea) Products will comply with the licensing requirements of SFCR, that products come from approved open areas as required by DFO.' },
   { k: 'p2', p: 'The next questions if not applicable, please click N/A', bold: true },
   { k: 'q6', lead: 'As an Importer,', t: 'we assure that import product supplied will comply with the import requirements and meet the SFCR and related CFIA import regulations. As well, we assure that products come from approved and open areas as required.', na: true, box: 6 },
@@ -295,6 +299,56 @@ function vis(it){
   if (it.k === 'p2') return QS.some(function(x){ return x.na && vis(x); });
   return ids.some(function(id){ return QSET[id].indexOf(it.k) > -1; });
 }
+var HELP = {
+  q1: ['You keep your boat, truck or plant clean and sanitized.', 'You do not.', 'You have no equipment or place to clean.'],
+  q2: ['Your product, ingredients and any medications meet CFIA rules.', 'They do not.', 'You use no ingredients or medications.'],
+  q3: ['You are a wild catch fisherman and will attach your fishing license.', 'You are a fisherman but have no license to attach.', 'You do not catch fish.'],
+  q6: ['You import product and it meets the import rules.', 'You import product but it does not meet them.', 'You do not import.'],
+  q7: ['You process fish (heading, gutting, packing) and meet these standards.', 'You process fish but do not meet them.', 'You do not process fish.'],
+  q8: ['You store or transport product and keep it at these temperatures.', 'You store or transport product but do not keep these temperatures.', 'You do not store or transport it yourself.'],
+  q9: ['Your product is for export and meets the foreign standards.', 'It does not meet them.', 'Your product is not for export.'],
+  q10: ['You use additives that are export-only or restricted. Attach a photo of the label.', 'You use additives, but none are export-only or restricted.', 'You use no additives.'],
+  q11: ['You will share test results if Southside asks, even if you do no testing yourself.', 'You will not share them.', 'This does not apply to you.'],
+  ask4: ['You use medications or medicated feed.', 'You do not.', 'You do not raise fish yourself.'],
+  ask5: ['You hold a BAP certificate, vet certification or audit.', 'You hold none.', 'This does not apply to you.'],
+  ask8: ['Your plant is registered with CFIA.', 'It is not.', 'You have no plant.'],
+  ask12: ['You deliver finished FAS prawns.', 'You deliver other product.', 'You do not deliver prawns.'],
+  yn0: ['You have procedures to avoid cross-contamination. You should have them.', 'You do not have them.', 'This does not apply to you.'],
+  yn1: ['You have current, acceptable third-party audit results or a viable assessment.', 'You do not.', 'Audits do not apply to you.'],
+  yn2: ['Transport to Southside has been reviewed and is acceptable.', 'It has not.', 'You do not arrange the transport.'],
+  yn3: ['You will tell Southside before you change or substitute the product.', 'You will not.', 'Your product never changes.'],
+  sulph: ['You dip the prawns in metabisulphite.', 'You do not.', 'This does not apply to you.']
+};
+var YNQ = ['Do you have procedures to avoid cross-contamination with the allergens in columns II and III?','Do you have current, acceptable third-party audit results or a viable assessment?','Is transport to Southside reviewed and acceptable?','Will you tell Southside before you change or substitute the product?'];
+function helpHtml(key){ var h = HELP[key]; return h ? '<div class="help"><b>Yes:</b> ' + h[0] + '<br><b>No:</b> ' + h[1] + '<br><b>N/A:</b> ' + h[2] + '</div>' : ''; }
+function triSeg(id, val){ return seg(id, val || '', [['yes','YES'],['no','NO'],['na','N/A']]).replace('class="seg"', 'class="seg three"'); }
+function qunits(k){
+  var u = [], pend = [];
+  if (k === 'qs') {
+    QS.forEach(function(it){ if (!vis(it)) return; if (it.p) { pend.push(it); return; } u.push({ kind: 'q', k: it.k, it: it, lead: pend }); pend = []; });
+    fu().forEach(function(n, i){ u.push({ kind: 'ask', n: n, head: i === 0 }); });
+  } else if (k === 'aq') { for (var i = 0; i < 4; i++) u.push({ kind: 'yn', i: i }); }
+  return u;
+}
+function subCount(k){ return (k === 'qs' || k === 'aq') ? Math.max(1, Math.ceil(qunits(k).length / 2)) : 1; }
+function curUnits(k){ return qunits(k).slice(S.sub * 2, S.sub * 2 + 2); }
+function unitHtml(u){
+  var h = '';
+  if (u.kind === 'q') {
+    u.lead.forEach(function(p){ h += '<div class="' + (p.bold ? 'note' : 'card') + '"' + (p.bold ? ' style="font-weight:700"' : '') + '>' + esc(p.p) + '</div>'; });
+    var it = u.it;
+    h += '<div class="card"><div class="q">' + (it.lead ? '<b>' + esc(it.lead) + '</b> ' : '') + esc(it.t) + '</div>' + triSeg('q-' + it.k, S.q[it.k]) + E('q-' + it.k) + helpHtml(it.k);
+    if (it.k === 'q7' && S.q.q7 === 'yes') h += '<label class="f" for="sfcr">SFCR Licence number</label><input type="text" id="sfcr" data-k="sfcr" value="' + esc(S.sfcr) + '">' + E('sfcr');
+    if (it.k === 'q10' && S.q.q10 === 'yes') h += '<div class="note" style="margin:10px 0 0">Please attach a picture of the additive label.</div>';
+    h += '</div>';
+  } else if (u.kind === 'ask') {
+    if (u.head) h += '<h1 style="font-size:20px">A few more questions</h1>';
+    h += '<div class="card"><div class="q">' + ASK[u.n] + '</div>' + triSeg('ask' + u.n, S.asked[u.n]) + E('ask' + u.n) + helpHtml('ask' + u.n) + '</div>';
+  } else {
+    h += '<div class="card"><div class="q">' + YNQ[u.i] + '</div>' + triSeg('yn' + u.i, S.yn[u.i]) + E('yn' + u.i) + helpHtml('yn' + u.i) + '</div>';
+  }
+  return h;
+}
 var DECL = 'I hereby declare that we will adhere to SAFE FOOD FOR CANADIANS REGULATIONS (SFCR) standards and that the product(s) we deliver to Southside Processing Inc. / Coldfish Seafood Co. Inc. will also adhere to the guidelines below.';
 var PLAIN = {
   1: 'Cleaning and sanitation', 2: 'Product, ingredients and medications meet CFIA rules', 3: 'Wild catch fisherman (attach your fishing license)',
@@ -310,7 +364,7 @@ var ASK = {
 var DOCS = ['Letter of continuing guarantee and/or CFIA license copy','Foreign government license','Label sample','Product specification','Ingredients: specification sheets','Packing material: food-grade approval letter','Third party certificate copy','Audit report from an independent auditor','This SQA form'];
 var ALG = SQA.ALLERGENS;
 var today = new Date(); var iso = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
-var S = { step: 0, roles: {}, q: {}, vrn: '', products: '', sfcr: '', company: '', date: iso, asked: {}, docs: [0,8], certs: {}, certFiles: {}, showErr: false, certOther: '', labels: null, types: {}, copies: {}, sulph: null, yn: [true, null, null, null], cfv: '', address: '', person: '', position: '', phone: '', email: '', sig: false };
+var S = { step: 0, roles: {}, q: {}, vrn: '', products: '', sfcr: '', company: '', date: iso, asked: {}, docs: [0,8], certs: {}, certFiles: {}, showErr: false, certOther: '', labels: null, types: {}, copies: {}, sulph: null, yn: ['yes', null, null, null], sub: 0, cfv: '', address: '', person: '', position: '', phone: '', email: '', sig: false };
 var STEPS = ['role','you','qs','papers','labels','allergens','aq','sign','review'];
 var stage = document.getElementById('stage'), nextB = document.getElementById('next'), backB = document.getElementById('back');
 function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -322,7 +376,7 @@ function R(){
 }
 function fu(){ var l = []; if (S.roles.farmed) l.push(4, 5); if (S.roles.fisherman || S.roles.supplier || S.roles.wild) l.push(12); if (S.q.q7 === 'yes') l.push(8); return l.sort(function(x,y){return x-y;}); }
 function seg(id, val, opts){ return '<div class="seg" data-seg="' + id + '">' + opts.map(function(o){ return '<button type="button" data-v="' + o[0] + '" class="' + (String(val) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
-function ticked(){ var a = []; QS.forEach(function(it){ if (it.box && vis(it) && S.q[it.k] === 'yes') a.push(it.box); }); fu().forEach(function(n){ if (S.asked[n] === true) a.push(n); }); return a.sort(function(x,y){return x-y;}); }
+function ticked(){ var a = []; QS.forEach(function(it){ if (it.box && vis(it) && S.q[it.k] === 'yes') a.push(it.box); }); fu().forEach(function(n){ if (S.asked[n] === 'yes') a.push(n); }); return a.sort(function(x,y){return x-y;}); }
 function mkGrid(type){ var g = []; for (var i = 0; i < 12; i++) g.push([false,false,false]); if (type === 'fish') g[5] = [true,true,true]; if (type === 'crust') g[6] = [true,true,true]; return g; }
 function setType(t, on){
   S.types[t] = on;
@@ -330,7 +384,7 @@ function setType(t, on){
 }
 function copyList(){
   var out = [], names = { fish: 'Fish', crust: 'Crustaceans and shellfish', other: 'Other product' };
-  ['fish','crust','other'].forEach(function(t){ if (S.types[t] && S.copies[t]) { var c = S.copies[t]; var g = c.grid.map(function(r){ return r.slice(); }); if (t === 'crust' && !R().grid && S.sulph === true) g[10] = [true,true,true]; out.push({ type: t, label: names[t], product: c.product ? c.product : names[t], grid: g }); } });
+  ['fish','crust','other'].forEach(function(t){ if (S.types[t] && S.copies[t]) { var c = S.copies[t]; var g = c.grid.map(function(r){ return r.slice(); }); if (t === 'crust' && !R().grid && S.sulph === 'yes') g[10] = [true,true,true]; out.push({ type: t, label: names[t], product: c.product ? c.product : names[t], grid: g }); } });
   return out;
 }
 var LATIN = /^[\x20-\x7E\u00A0-\xFF]*$/, LMSG = 'Use English letters and numbers only. The form is in English.';
@@ -338,15 +392,17 @@ function errors(){
   var k = STEPS[S.step], e = {};
   if (k === 'role') { if (!sel().length) e.rolesany = 'Pick Yes for at least one.'; }
   else if (k === 'you') { if (S.company.trim().length < 2) e.company = 'Enter your business name.'; if (!String(S.date).trim()) e.date = 'Enter the date.'; if (S.roles.fisherman && !S.vrn.trim()) e.vrn = 'Enter your VRN #.'; if (!S.products.trim()) e.products = 'Enter the product name.'; }
-  else if (k === 'qs') { QS.forEach(function(it){ if (it.k.charAt(0) === 'q' && vis(it) && !S.q[it.k]) e['q-' + it.k] = 'Pick one.'; }); if (S.q.q7 === 'yes' && !S.sfcr.trim()) e.sfcr = 'Enter your SFCR licence number.'; fu().forEach(function(n){ if (S.asked[n] !== true && S.asked[n] !== false) e['ask' + n] = 'Pick Yes or No.'; }); }
+  else if (k === 'qs' || k === 'aq') { curUnits(k).forEach(function(u){
+    if (u.kind === 'q') { if (!S.q[u.k]) e['q-' + u.k] = 'Pick one.'; if (u.k === 'q7' && S.q.q7 === 'yes' && !S.sfcr.trim()) e.sfcr = 'Enter your SFCR licence number.'; }
+    else if (u.kind === 'ask') { if (!S.asked[u.n]) e['ask' + u.n] = 'Pick one.'; }
+    else if (!S.yn[u.i]) e['yn' + u.i] = 'Pick one.'; }); }
   else if (k === 'papers') { if (S.certs.other && !S.certOther.trim()) e.certOther = 'Enter the name of the certificate.'; Object.keys(S.certFiles).forEach(function(c){ if (S.certs[c] && S.certFiles[c] && S.certFiles[c].tooBig) e['file-' + c] = 'This file could not be added. Use a PDF or photo under 10 MB.'; }); }
   else if (k === 'labels') { if (S.labels === null) e.labels = 'Pick one.'; }
   else if (k === 'allergens') {
     if (!copyList().length) e.types = 'Tick at least one product type.';
     ['fish','crust','other'].forEach(function(t){ if (S.types[t] && S.copies[t] && !S.copies[t].product.trim()) e['prod-' + t] = 'Enter the product or species.'; });
-    if (S.types.crust && !R().grid && S.sulph === null) e.sulph = 'Pick Yes or No.';
+    if (S.types.crust && !R().grid && S.sulph === null) e.sulph = 'Pick one.';
   }
-  else if (k === 'aq') { S.yn.forEach(function(v, i){ if (v !== true && v !== false) e['yn' + i] = 'Pick Yes or No.'; }); }
   else if (k === 'sign') {
     ['cfv','address','person','position'].forEach(function(f){ if (!String(S[f]).trim()) e[f] = 'Fill in this line.'; });
     if (String(S.phone).replace(/\D/g, '').length < 7) e.phone = 'Enter a phone number.';
@@ -410,18 +466,9 @@ function view(){
       '<label class="f" for="products">Product name</label><input type="text" id="products" data-k="products" value="' + esc(S.products) + '">' + E('products') +
       '<label class="f" for="date">Date</label><input type="text" id="date" data-k="date" value="' + esc(S.date) + '">' + E('date') + '</div>';
   } else if (k === 'qs') {
-    h = head('Declaration', DECL);
-    QS.forEach(function(it){
-      if (!vis(it)) return;
-      if (it.p) { h += '<div class="' + (it.bold ? 'note' : 'card') + '"' + (it.bold ? ' style="font-weight:700"' : '') + '>' + esc(it.p) + '</div>'; return; }
-      var opts = it.na ? [['yes','YES'],['no','NO'],['na','N/A']] : [['yes','YES'],['no','NO']];
-      h += '<div class="card"><div class="q">' + (it.lead ? '<b>' + esc(it.lead) + '</b> ' : '') + esc(it.t) + '</div>' + seg('q-' + it.k, S.q[it.k] || '', opts).replace('class="seg"', 'class="seg' + (it.na ? ' three' : '') + '"') + E('q-' + it.k);
-      if (it.k === 'q7' && S.q.q7 === 'yes') h += '<label class="f" for="sfcr">SFCR Licence number</label><input type="text" id="sfcr" data-k="sfcr" value="' + esc(S.sfcr) + '">' + E('sfcr');
-      if (it.k === 'q10' && S.q.q10 === 'yes') h += '<div class="note" style="margin:10px 0 0">Please attach a picture of the additive label.</div>';
-      h += '</div>';
-    });
-    var f = fu();
-    if (f.length) { h += '<h1 style="font-size:20px">A few more questions</h1>' + f.map(function(n){ return '<div class="card"><div class="q">' + ASK[n] + '</div>' + seg('ask' + n, S.asked[n] === undefined ? '' : S.asked[n], [['true','YES'],['false','NO']]) + E('ask' + n) + '</div>'; }).join(''); }
+    var tot = subCount('qs');
+    h = (S.sub === 0 ? head('Declaration', DECL) : head('Questions')) + (tot > 1 ? '<p class="pgn">Questions ' + (S.sub * 2 + 1) + '-' + Math.min(S.sub * 2 + 2, qunits('qs').length) + ' of ' + qunits('qs').length + '</p>' : '');
+    h += curUnits('qs').map(unitHtml).join('');
   } else if (k === 'papers') {
     var r2 = R();
     h = head('Papers and certificates', 'Tick what you attach. Attach a copy of each one.') + '<div class="card">' + r2.docs.map(function(i){ return '<label class="chk"><input type="checkbox" data-doc="' + i + '"' + (S.docs.indexOf(i) > -1 ? ' checked' : '') + '><span>' + DOCS[i] + '</span></label>'; }).join('') + '</div>';
@@ -446,7 +493,7 @@ function view(){
       var c = S.copies[t], nm = { fish: 'Fish copy', crust: 'Crustacean copy', other: 'Other product copy' }[t];
       h += '<div class="card"><div class="q">' + nm + '</div><label class="f" for="prod-' + t + '">' + { fish: 'Product or species (for example Sockeye salmon)', crust: 'Product or species (for example Dungeness crab or wild BC spot prawn)', other: 'Product name' }[t] + '</label><input type="text" id="prod-' + t + '" data-prod="' + t + '" value="' + esc(c.product) + '">' + E('prod-' + t);
       if (t !== 'other' && !r3.grid) h += '<p class="hint">' + (t === 'fish' ? 'Fish' : 'Crustaceans') + ': YES in all 3 columns. Every other line: NO.</p>';
-      if (t === 'crust' && !r3.grid) h += '<div class="q" style="margin-top:10px">Do you use a metabisulphite dip?</div>' + seg('sulph', S.sulph === null ? '' : S.sulph, [['true','Yes'],['false','No']]) + E('sulph');
+      if (t === 'crust' && !r3.grid) h += '<div class="q" style="margin-top:10px">Do you use a metabisulphite dip?</div>' + triSeg('sulph', S.sulph === null ? '' : S.sulph) + E('sulph') + helpHtml('sulph');
       if (r3.grid) {
         h += '<div class="cols"><b>I:</b> present in the product.<br><b>II:</b> present in other products manufactured on the same line / vessel.<br><b>III:</b> present anywhere in the same manufacturing plant / vessel.</div><div class="gridrow h"><div></div><div>I</div><div>II</div><div>III</div></div>';
         ALG.forEach(function(a, i){ h += '<div class="gridrow"><div>' + a + '</div>' + [0,1,2].map(function(col){ var v = c.grid[i][col]; return '<button type="button" data-g="' + t + ',' + i + ',' + col + '" class="' + (v ? 'y' : '') + '">' + (v ? 'YES' : 'NO') + '</button>'; }).join('') + '</div>'; });
@@ -454,8 +501,7 @@ function view(){
       h += '</div>';
     });
   } else if (k === 'aq') {
-    var Q = ['Do you have procedures to avoid cross-contamination with the allergens in columns II and III?','Do you have current, acceptable third-party audit results or a viable assessment?','Is transport to Southside reviewed and acceptable?','Will you tell Southside before you change or substitute the product?'];
-    h = head('Allergen questions', 'Yes if you have it. No or N/A if you do not.') + Q.map(function(q, i){ return '<div class="card"><div class="q">' + q + '</div>' + (i === 0 ? '<div class="hint">You should have cross-contamination procedures.</div>' : '') + seg('yn' + i, S.yn[i] === null ? '' : S.yn[i], [['true','Yes'],['false','No / N/A']]) + E('yn' + i) + '</div>'; }).join('');
+    h = head('Allergen questions', 'Pick Yes, No or N/A. The note under each question tells you which.') + '<p class="pgn">Questions ' + (S.sub * 2 + 1) + '-' + (S.sub * 2 + 2) + ' of 4</p>' + curUnits('aq').map(unitHtml).join('');
   } else if (k === 'sign') {
     h = head('Contact details and signature', 'Fill in every line in full detail.') + '<div class="card">' +
       fld('cfv','CFV # or Plant Reg. #','text') + fld('address','Address','text','street-address') + fld('person', 'Name of person responsible','text','name') + fld('position','Position','text') + fld('phone','Phone #','tel','tel') + fld('email','E-mail','email','email') +
@@ -497,16 +543,16 @@ function initSig(){
 stage.addEventListener('click', function(e){
   var b = e.target.closest('button'); if (!b) return;
   if (b.dataset.rm) { delete S.certFiles[b.dataset.rm]; view(); return; }
-  if (b.dataset.role) { var pick = b.dataset.role; Object.keys(ROLES).forEach(function(id){ S.roles[id] = id === pick; }); S.types = {}; S.copies = {}; S.sulph = null; S.q = {}; S.asked = {}; var okd = R().docs; S.docs = S.docs.filter(function(i){ return okd.indexOf(i) > -1; }); if (S.docs.indexOf(8) < 0) S.docs.push(8); S.showErr = false; S.step = 1; view(); window.scrollTo(0, 0); return; }
+  if (b.dataset.role) { var pick = b.dataset.role; Object.keys(ROLES).forEach(function(id){ S.roles[id] = id === pick; }); S.types = {}; S.copies = {}; S.sulph = null; S.q = {}; S.asked = {}; var okd = R().docs; S.docs = S.docs.filter(function(i){ return okd.indexOf(i) > -1; }); if (S.docs.indexOf(8) < 0) S.docs.push(8); S.showErr = false; S.sub = 0; S.step = 1; view(); window.scrollTo(0, 0); return; }
   var sg = b.parentElement && b.parentElement.dataset.seg;
   if (sg) {
     var v = b.dataset.v;
-    if (sg.indexOf('ask') === 0) S.asked[sg.slice(3)] = v === 'true';
+    if (sg.indexOf('ask') === 0) S.asked[sg.slice(3)] = v;
     else if (sg.indexOf('role-') === 0) { S.roles[sg.slice(5)] = v === 'true'; S.types = {}; S.copies = {}; S.sulph = null; var okd = R().docs; S.docs = S.docs.filter(function(i){ return okd.indexOf(i) > -1; }); if (S.docs.indexOf(8) < 0 && okd.indexOf(8) > -1) S.docs.push(8); }
     else if (sg.indexOf('q-') === 0) { S.q[sg.slice(2)] = v; }
     else if (sg === 'labels') S.labels = v;
-    else if (sg === 'sulph') S.sulph = v === 'true';
-    else if (sg.indexOf('yn') === 0) S.yn[+sg.slice(2)] = v === 'true';
+    else if (sg === 'sulph') S.sulph = v;
+    else if (sg.indexOf('yn') === 0) S.yn[+sg.slice(2)] = v;
     view(); return;
   }
   if (b.dataset.g) { var p = b.dataset.g.split(','); var g = S.copies[p[0]].grid; g[+p[1]][+p[2]] = !g[+p[1]][+p[2]]; view(); return; }
@@ -532,11 +578,12 @@ nextB.addEventListener('click', function(){
   if (valid()) {
     var wl = warnings(), sig = wl.join('|');
     if (wl.length && S.warnAck !== sig) { S.warnAck = sig; var wb = document.getElementById('wbox'); if (wb) { wb.innerHTML = '<b>Please check your spelling</b><br>' + wl.map(esc).join('<br>') + '<br>Fix it, or tap Next again if it is correct.'; wb.hidden = false; wb.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return; }
-    if (S.step < STEPS.length - 1) { S.showErr = false; S.warnAck = null; S.step++; view(); window.scrollTo(0, 0); } return; }
+    if (S.sub < subCount(STEPS[S.step]) - 1) { S.showErr = false; S.warnAck = null; S.sub++; view(); window.scrollTo(0, 0); return; }
+    if (S.step < STEPS.length - 1) { S.showErr = false; S.warnAck = null; S.step++; S.sub = 0; view(); window.scrollTo(0, 0); } return; }
   S.showErr = true; var first = paintErrs(); var top = stage.querySelector('.err.top'); var tgt = first || top;
   if (tgt) tgt.scrollIntoView({ block: 'center', behavior: 'smooth' });
 });
-backB.addEventListener('click', function(){ if (S.step > 0) { S.showErr = false; S.step--; view(); window.scrollTo(0, 0); } });
+backB.addEventListener('click', function(){ S.showErr = false; if (S.sub > 0) { S.sub--; view(); window.scrollTo(0, 0); } else if (S.step > 0) { S.step--; S.sub = subCount(STEPS[S.step]) - 1; view(); window.scrollTo(0, 0); } });
 function b64ToBytes(b){ var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
 stage.addEventListener('click', function(e){
   if (e.target.id !== 'make') return;
@@ -545,7 +592,7 @@ stage.addEventListener('click', function(e){
   var sigBytes = null;
   if (S.sigData) sigBytes = b64ToBytes(S.sigData.split(',')[1]);
   var cl = copyList();
-  var st = { company: S.company.trim(), date: S.date, boxes: ticked(), docs: S.docs.slice(), certs: S.certs, labelNA: S.labels === 'no', copies: cl.map(function(c){ return { product: c.product, grid: c.grid }; }), yn: S.yn, cfv: S.cfv, address: S.address, person: S.person, position: S.position, phone: S.phone, email: S.email, signature: sigBytes };
+  var st = { company: S.company.trim(), date: S.date, boxes: ticked(), docs: S.docs.slice(), certs: S.certs, labelNA: S.labels === 'no', copies: cl.map(function(c){ return { product: c.product, grid: c.grid }; }), yn: S.yn.map(function(v){ return v === 'yes' ? true : v === 'no' ? false : 'na'; }), cfv: S.cfv, address: S.address, person: S.person, position: S.position, phone: S.phone, email: S.email, signature: sigBytes };
   st.certs = Object.assign({}, S.certs, { otherText: S.certOther });
   st.supp = { company: S.company.trim(), date: S.date, vrn: S.roles.fisherman ? S.vrn : '', products: S.products, declaration: DECL,
     roles: Object.keys(ROLES).map(function(id){ return { label: ROLES[id].name, v: S.roles[id] ? 'yes' : 'no' }; }),
