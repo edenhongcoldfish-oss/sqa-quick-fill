@@ -26,6 +26,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 .btn.on small{color:var(--accent-ink);opacity:.85}
 .seg{display:flex;gap:8px;margin-top:8px}
 .seg button{flex:1;font:inherit;font-weight:600;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:48px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.chips button{font:inherit;font-weight:600;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}.chips button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .seg button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .q{font-weight:600}
 .item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
@@ -364,10 +365,12 @@ var ASK = {
 var DOCS = ['Letter of continuing guarantee and/or CFIA license copy','Foreign government license','Label sample','Product specification','Ingredients: specification sheets','Packing material: food-grade approval letter','Third party certificate copy','Audit report from an independent auditor','This SQA form'];
 var ALG = SQA.ALLERGENS;
 var today = new Date(); var iso = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
-var S = { step: 0, roles: {}, q: {}, vrn: '', products: '', sfcr: '', company: '', date: iso, asked: {}, docs: [0,8], certs: {}, certFiles: {}, showErr: false, certOther: '', labels: null, types: {}, copies: {}, sulph: null, yn: ['yes', null, null, null], sub: 0, cfv: '', address: '', person: '', position: '', phone: '', email: '', sig: false };
+var S = { step: 0, roles: {}, q: {}, vrn: '', products: '', prodSel: {}, prodManual: false, prodOther: '', sfcr: '', company: '', date: iso, asked: {}, docs: [0,8], certs: {}, certFiles: {}, showErr: false, certOther: '', labels: null, types: {}, copies: {}, sulph: null, yn: ['yes', null, null, null], sub: 0, cfv: '', address: '', person: '', position: '', phone: '', email: '', sig: false };
 var STEPS = ['role','you','qs','papers','labels','allergens','aq','sign','review'];
 var stage = document.getElementById('stage'), nextB = document.getElementById('next'), backB = document.getElementById('back');
 function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+var PRODS = ['Black Cod','Halibut','Rockfish','Chum salmon','Sockeye salmon','Spring salmon','Prawns','Crab'];
+function prodSync(){ var a = PRODS.filter(function(p){ return S.prodSel[p]; }); if (S.prodManual && S.prodOther.trim()) a.push(S.prodOther.trim()); S.products = a.join(', '); }
 function sel(){ return Object.keys(ROLES).filter(function(id){ return S.roles[id] === true; }); }
 function R(){
   var ids = sel(), docs = [], names = [];
@@ -393,7 +396,7 @@ var LATIN = /^[\x20-\x7E\u00A0-\xFF]*$/, LMSG = 'Use English letters and numbers
 function errors(){
   var k = STEPS[S.step], e = {};
   if (k === 'role') { if (!sel().length) e.rolesany = 'Pick Yes for at least one.'; }
-  else if (k === 'you') { if (S.company.trim().length < 2) e.company = 'Enter your business name.'; if (!String(S.date).trim()) e.date = 'Enter the date.'; if (!S.vrn.trim()) e.vrn = 'Enter your VRN #, or N/A if you have no vessel.'; if (!S.products.trim()) e.products = 'Enter the product name.'; }
+  else if (k === 'you') { if (S.company.trim().length < 2) e.company = 'Enter your business name.'; if (!String(S.date).trim()) e.date = 'Enter the date.'; if (!S.vrn.trim()) e.vrn = 'Enter your VRN #, or N/A if you have no vessel.'; if (!S.products.trim()) e.products = 'Pick at least one product, or choose Other and type it.'; }
   else if (k === 'qs' || k === 'aq') { curUnits(k).forEach(function(u){
     if (u.kind === 'q') { if (!S.q[u.k]) e['q-' + u.k] = 'Pick one.'; if (u.k === 'q7' && S.q.q7 === 'yes' && !S.sfcr.trim()) e.sfcr = 'Enter your SFCR licence number.'; }
     else if (u.kind === 'ask') { if (!S.asked[u.n]) e['ask' + u.n] = 'Pick one.'; }
@@ -465,7 +468,7 @@ function view(){
   } else if (k === 'you') {
     h = head('Your business', 'Fill in every line.') + '<div class="card"><label class="f" for="company">Business name</label><input type="text" id="company" data-k="company" autocomplete="organization" value="' + esc(S.company) + '">' + E('company') +
       '<label class="f" for="vrn">VRN # (Vessel Registration Number)</label><input type="text" id="vrn" data-k="vrn" value="' + esc(S.vrn) + '">' + '<div class="help" style="margin:4px 2px 0;font-size:13px;opacity:.75">No vessel? Type N/A.</div>' + E('vrn') +
-      '<label class="f" for="products">Product name</label><input type="text" id="products" data-k="products" value="' + esc(S.products) + '">' + E('products') +
+      '<label class="f">Product name</label><div class="help" style="margin:2px 2px 0;font-size:13px;opacity:.75">Tap all that you supply.</div><div class="chips">' + PRODS.map(function(p){ return '<button type="button" data-prodchip="' + esc(p) + '" class="' + (S.prodSel[p] ? 'on' : '') + '">' + esc(p) + '</button>'; }).join('') + '<button type="button" data-prodchip="__manual" class="' + (S.prodManual ? 'on' : '') + '">Other (type it)</button></div>' + (S.prodManual ? '<input type="text" id="prodother" data-prodother="1" placeholder="Type the product name" value="' + esc(S.prodOther) + '" style="margin-top:8px">' : '') + E('products') +
       '<label class="f" for="date">Date</label><input type="text" id="date" data-k="date" value="' + esc(S.date) + '">' + E('date') + '</div>';
   } else if (k === 'qs') {
     var tot = subCount('qs');
@@ -543,6 +546,8 @@ function initSig(){
   document.getElementById('clr').addEventListener('click', function(){ ctx.clearRect(0, 0, c.width, c.height); S.sig = false; S.sigData = null; S.sigFull = null; });
 }
 stage.addEventListener('click', function(e){
+  var pc = e.target.closest && e.target.closest('[data-prodchip]');
+  if (pc) { var pv = pc.dataset.prodchip; if (pv === '__manual') S.prodManual = !S.prodManual; else S.prodSel[pv] = !S.prodSel[pv]; prodSync(); view(); if (S.prodManual && pv === '__manual') { var po = document.getElementById('prodother'); if (po) po.focus(); } return; }
   var b = e.target.closest('button'); if (!b) return;
   if (b.dataset.rm) { delete S.certFiles[b.dataset.rm]; view(); return; }
   if (b.dataset.role) { var pick = b.dataset.role; Object.keys(ROLES).forEach(function(id){ S.roles[id] = id === pick; }); S.types = {}; S.copies = {}; S.sulph = null; S.q = {}; S.asked = {}; var okd = R().docs; S.docs = S.docs.filter(function(i){ return okd.indexOf(i) > -1; }); if (S.docs.indexOf(8) < 0) S.docs.push(8); S.showErr = false; S.sub = 0; S.step = 1; view(); window.scrollTo(0, 0); return; }
@@ -573,7 +578,8 @@ stage.addEventListener('change', function(e){
 });
 stage.addEventListener('input', function(e){
   var t = e.target;
-  if (t.dataset.k) { S[t.dataset.k] = t.value; if (S.showErr) paintErrs(); }
+  if (t.dataset.prodother) { S.prodOther = t.value; prodSync(); if (S.showErr) paintErrs(); }
+  else if (t.dataset.k) { S[t.dataset.k] = t.value; if (S.showErr) paintErrs(); }
   else if (t.dataset.prod) { S.copies[t.dataset.prod].product = t.value; if (S.showErr) paintErrs(); }
 });
 nextB.addEventListener('click', function(){
