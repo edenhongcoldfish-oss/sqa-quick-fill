@@ -633,7 +633,7 @@ stage.addEventListener('click', function(e){
 var BUILD = 'v16';
 var REVIEW = /[?&]review=1/.test(location.search);
 if (REVIEW) (function(){
-  var KEY = 'sqa_review_' + BUILD, C = {}, M = {}, who = '';
+  var CAPX = 0; var KEY = 'sqa_review_' + BUILD, C = {}, M = {}, who = '';
   try { var raw = JSON.parse(localStorage.getItem(KEY) || '{}'); C = raw.c || {}; M = raw.m || {}; who = raw.who || ''; } catch (e) {}
   function save(){ try { localStorage.setItem(KEY, JSON.stringify({ c: C, m: M, who: who })); } catch (e) {} }
   var IMP = []; try { IMP = JSON.parse(localStorage.getItem(KEY + '_imp') || '[]'); } catch (e) {}
@@ -647,7 +647,7 @@ if (REVIEW) (function(){
   function count(){ return Object.keys(C).filter(function(k){ return C[k] && C[k].trim(); }).length; }
   function bar(){ var b = document.getElementById('rvcount'); if (b) b.textContent = 'Comments (' + count() + ')'; }
   function addBox(host, tgt){
-    var k = keyOf(tgt), btn = document.createElement('button'); M[k] = { step: S.step, sub: S.sub, role: sel()[0] || '' };
+    var k = keyOf(tgt); if (CAP) { if (C[k] && C[k].trim()) { var cn = document.createElement('div'); cn.className = 'rvimp'; cn.innerHTML = '<b>' + esc(who || 'Reviewer') + '</b><br>' + esc(C[k].trim()).replace(/\n/g, '<br>'); host.appendChild(cn); } return; } var btn = document.createElement('button'); M[k] = { step: S.step, sub: S.sub, role: sel()[0] || '' };
     btn.type = 'button'; btn.className = 'rvbtn'; btn.textContent = C[k] ? 'Edit comment' : 'Add comment';
     var box = document.createElement('div'); box.className = 'rvbox'; box.hidden = !C[k];
     var ta = document.createElement('textarea'); ta.placeholder = 'What should change here?'; ta.value = C[k] || ''; ta.rows = 3;
@@ -658,7 +658,7 @@ if (REVIEW) (function(){
     host.appendChild(btn); host.appendChild(box);
   }
 
-  var NI = 0;
+  var CAP = false, NI = 0;
   function navList(){ return IMP.map(function(m, i){ return { m: m, i: i }; }).sort(function(a, b){ return (a.m.step - b.m.step) || (a.m.sub - b.m.sub) || (a.i - b.i); }).map(function(x){ return x.m; }); }
   function go(n){ var L = navList(); if (!L.length) return; NI = (n + L.length) % L.length; var m = L[NI]; S.roles = {}; if (m.role) S.roles[m.role] = true; S.step = m.step || 0; S.sub = m.sub || 0; view(); window.scrollTo(0, 0); setTimeout(function(){ var el = document.querySelector('#stage .rvimp'); if (el) el.scrollIntoView({ block: 'center' }); }, 50); }
   function navbar(){ var b = document.getElementById('rvnav'); if (!IMP.length) { if (b) b.remove(); return; } if (!b) { b = document.createElement('div'); b.id = 'rvnav'; b.className = 'rvtop'; b.style.top = '0'; b.style.background = '#d7ecff'; b.style.color = '#0b3a5c'; var tp = document.querySelector('.rvtop'); if (tp) tp.insertAdjacentElement('afterend', b); else document.body.insertBefore(b, document.body.firstChild); }
@@ -692,7 +692,7 @@ if (REVIEW) (function(){
   }
   document.getElementById('rvcount').addEventListener('click', function(){
     var p = document.createElement('div'); p.id = 'rvpanel';
-    p.innerHTML = '<h1>Your comments</h1><label>Your name</label><input id="rvwho" value="' + esc(who) + '" placeholder="Name"><textarea id="rvtxt" readonly></textarea><div class="row"><button type="button" id="rvsave">Save file</button><button type="button" id="rvshare">Share file</button><button type="button" id="rvcopy">Copy text</button><button type="button" id="rvload">Load a comments file</button><button type="button" id="rvclose">Back to form</button></div><input type="file" id="rvfile" accept=".json,application/json" hidden><p class="hint" id="rvmsg"></p>';
+    p.innerHTML = '<h1>Your comments</h1><label>Your name</label><input id="rvwho" value="' + esc(who) + '" placeholder="Name"><textarea id="rvtxt" readonly></textarea><div class="row"><button type="button" id="rvpdf">Save PDF with screens</button><button type="button" id="rvsave">Save file</button><button type="button" id="rvshare">Share</button><button type="button" id="rvcopy">Copy text</button><button type="button" id="rvload">Load a comments file</button><button type="button" id="rvclose">Back to form</button></div><input type="file" id="rvfile" accept=".json,application/json" hidden><p class="hint" id="rvmsg"></p>';
     document.body.appendChild(p);
     var tx = p.querySelector('#rvtxt'); function refresh(){ tx.value = report(); } refresh();
     p.querySelector('#rvwho').addEventListener('input', function(e){ who = e.target.value; save(); refresh(); });
@@ -700,7 +700,37 @@ if (REVIEW) (function(){
     p.querySelector('#rvcopy').onclick = function(){ tx.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} if (navigator.clipboard) navigator.clipboard.writeText(tx.value).then(function(){ m.textContent = 'Copied. Paste it into an e-mail or message.'; }, function(){ m.textContent = ok ? 'Copied.' : 'Select the text and copy it.'; }); else m.textContent = ok ? 'Copied.' : 'Select the text and copy it.'; };
     function blobFile(){ return new File([JSON.stringify(data(), null, 2)], fname(), { type: 'application/json' }); }
     p.querySelector('#rvsave').onclick = function(){ var f = blobFile(), a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); m.textContent = 'Saved as ' + f.name + '. Send this file back.'; };
-    p.querySelector('#rvshare').onclick = function(){ var f = blobFile(); if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: 'SQA review comments' }).catch(function(){}); else if (navigator.share) navigator.share({ title: 'SQA review comments', text: tx.value }).catch(function(){}); else m.textContent = 'Sharing is not available here. Use Save file.'; };
+    p.querySelector('#rvshare').onclick = function(){ var f = window.__rvpdf || blobFile(); if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: 'SQA review comments' }).catch(function(){}); else if (navigator.share) navigator.share({ title: 'SQA review comments', text: tx.value }).catch(function(){}); else m.textContent = 'Sharing is not available here. Use Save file.'; };
+
+    function loadH2C(cb){ if (window.html2canvas) return cb(); var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'; s.onload = cb; s.onerror = function(){ m.textContent = 'Could not load the screenshot tool. Check the internet and try again, or use Save file.'; }; document.head.appendChild(s); }
+    p.querySelector('#rvpdf').onclick = function(){
+      var d = data(); if (!d.comments.length) { m.textContent = 'Add at least one comment first.'; return; }
+      m.textContent = 'Making the PDF…'; loadH2C(function(){
+        var seen = {}, groups = []; d.comments.forEach(function(c){ var key = c.step + '|' + c.sub + '|' + c.role; if (!seen[key]) { seen[key] = 1; groups.push({ step: c.step, sub: c.sub, role: c.role, screen: c.screen }); } });
+        groups.sort(function(a, b){ return (a.step - b.step) || (a.sub - b.sub); });
+        var keep = { roles: S.roles, step: S.step, sub: S.sub }, shots = [], bg = getComputedStyle(document.body).backgroundColor;
+        p.style.display = 'none'; CAP = true;
+        var chain = Promise.resolve();
+        groups.forEach(function(g, gi){ chain = chain.then(function(){ S.roles = {}; if (g.role) S.roles[g.role] = true; S.step = g.step; S.sub = g.sub; view(); window.scrollTo(0, 0); return new Promise(function(ok){ setTimeout(ok, 80); }).then(function(){ m.textContent = 'Taking screen ' + (gi + 1) + ' of ' + groups.length + '…'; return window.html2canvas(document.getElementById('stage'), { scale: 2, backgroundColor: bg, useCORS: true }); }).then(function(cv){ shots.push({ g: g, png: cv.toDataURL('image/png'), w: cv.width, h: cv.height }); }); }); });
+        chain.then(function(){
+          CAP = false; S.roles = keep.roles; S.step = keep.step; S.sub = keep.sub; view(); p.style.display = '';
+          return PDFLib.PDFDocument.create().then(function(doc){ return doc.embedFont(PDFLib.StandardFonts.HelveticaBold).then(function(bf){ return doc.embedFont(PDFLib.StandardFonts.Helvetica).then(function(rf){
+            var lat = function(s){ return String(s || '').replace(/[^\x20-\x7E]/g, ''); };
+            var jobs = shots.map(function(s){ return doc.embedPng(s.png); });
+            return Promise.all(jobs).then(function(imgs){
+              imgs.forEach(function(im, i){ var s = shots[i], W = 612, sc = 540 / s.w, ih = s.h * sc, pg = doc.addPage([W, ih + 90]);
+                pg.drawText('SQA Quick Fill review - ' + lat(who || 'reviewer') + ' - ' + iso + ' - ' + BUILD, { x: 36, y: ih + 62, size: 10, font: bf, color: PDFLib.rgb(0.1, 0.1, 0.1) });
+                pg.drawText(lat(s.g.screen), { x: 36, y: ih + 46, size: 9, font: rf, color: PDFLib.rgb(0.3, 0.3, 0.3) });
+                pg.drawImage(im, { x: 36, y: 20, width: 540, height: ih }); });
+              return doc.save();
+            }); }); }); });
+        }).then(function(bytes){ var f = new File([bytes], fname().replace(/\.json$/, '.pdf'), { type: 'application/pdf' });
+          var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+          m.textContent = 'Saved ' + f.name + '. Send this file back.';
+          window.__rvpdf = f; })
+        .catch(function(e){ CAP = false; p.style.display = ''; S.roles = keep.roles; S.step = keep.step; S.sub = keep.sub; view(); m.textContent = 'Could not make the PDF (' + (e && e.message ? e.message : e) + '). Use Save file instead.'; });
+      });
+    };
     p.querySelector('#rvload').onclick = function(){ p.querySelector('#rvfile').click(); };
     p.querySelector('#rvfile').onchange = function(e){ var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function(){ try { var d = JSON.parse(rd.result); var n = 0; (d.comments || []).forEach(function(c){ IMP.push({ who: d.reviewer, screen: c.screen, item: c.item, comment: c.comment, step: c.step, sub: c.sub, role: c.role }); n++; }); saveImp(); NI = 0; p.remove(); go(0); return; m.textContent = 'Loaded ' + n + ' comments from ' + (d.reviewer || 'a reviewer') + '. They show under each item.'; } catch (x) { m.textContent = 'That file could not be read.'; } }; rd.readAsText(f); };
     p.querySelector('#rvclose').onclick = function(){ p.remove(); view(); };
