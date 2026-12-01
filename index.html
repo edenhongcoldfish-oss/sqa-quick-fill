@@ -396,7 +396,7 @@ function head(t, l){ return '<h1>' + t + '</h1>' + (l ? '<p class="lead">' + l +
 function view(){
   var k = STEPS[S.step], h = '';
   if (k === 'role') {
-    h = head('What do you do?', 'Tap YES for what you do. You can pick more than one. Skip the rest.') + Object.keys(ROLES).map(function(id){ var r = ROLES[id]; return '<div class="card"><div class="q">' + r.name + '</div><div class="hint">' + r.sub + '</div>' + seg('role-' + id, S.roles[id] === undefined ? '' : S.roles[id], [['true','YES'],['false','NO']]) + E('r-' + id) + '</div>'; }).join('') + E('rolesany');
+    h = head('What do you do?', 'Pick one.') + '<div class="big">' + Object.keys(ROLES).map(function(id){ var r = ROLES[id]; return '<button type="button" class="btn ' + (S.roles[id] === true ? 'on' : '') + '" data-role="' + id + '">' + r.name + '<small>' + r.sub + '</small></button>'; }).join('') + '</div>' + E('rolesany');
   } else if (k === 'you') {
     h = head('Your business', 'Fill in every line.') + '<div class="card"><label class="f" for="company">Business name</label><input type="text" id="company" data-k="company" autocomplete="organization" value="' + esc(S.company) + '">' + E('company') +
       (S.roles.fisherman ? '<label class="f" for="vrn">VRN # (Vessel Registration Number)</label><input type="text" id="vrn" data-k="vrn" value="' + esc(S.vrn) + '">' + E('vrn') : '') +
@@ -489,6 +489,7 @@ function initSig(){
 stage.addEventListener('click', function(e){
   var b = e.target.closest('button'); if (!b) return;
   if (b.dataset.rm) { delete S.certFiles[b.dataset.rm]; view(); return; }
+  if (b.dataset.role) { var pick = b.dataset.role; Object.keys(ROLES).forEach(function(id){ S.roles[id] = id === pick; }); S.types = {}; S.copies = {}; S.sulph = null; S.q = {}; S.asked = {}; var okd = R().docs; S.docs = S.docs.filter(function(i){ return okd.indexOf(i) > -1; }); if (S.docs.indexOf(8) < 0) S.docs.push(8); S.showErr = false; S.step = 1; view(); window.scrollTo(0, 0); return; }
   var sg = b.parentElement && b.parentElement.dataset.seg;
   if (sg) {
     var v = b.dataset.v;
