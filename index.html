@@ -630,7 +630,7 @@ stage.addEventListener('click', function(e){
   }, 60);
 });
 /* ---------- REVIEW MODE (?review=1): senior reviewers add comments, no PDF ---------- */
-var BUILD = 'v16';
+var BUILD = 'v17';
 var REVIEW = /[?&]review=1/.test(location.search);
 if (REVIEW) (function(){
   var CAPX = 0; var KEY = 'sqa_review_' + BUILD, C = {}, M = {}, who = '';
@@ -668,8 +668,13 @@ if (REVIEW) (function(){
   function decorate(){
     var st = document.getElementById('stage');
     if (STEPS[S.step] === 'review') {
-      st.innerHTML = '<h1>End of the form</h1><div class="card"><div class="q">Review mode: the PDF is not made here.</div><p class="hint">Tap "Comments" at the top to read, copy or send all your comments.</p></div>';
+      st.innerHTML = '<h1>All done?</h1><div class="card"><div class="q">Save your comments and send the file back to Eden.</div><label class="f" for="rvwho2">Your name</label><input type="text" id="rvwho2" value="' + esc(who) + '" placeholder="Name"><div style="display:grid;gap:10px;margin-top:14px"><button type="button" class="btn go" data-rv="rvsave">Save my comments (file)</button><button type="button" class="btn" data-rv="rvpdf">Save PDF with screens</button><button type="button" class="btn" data-rv="rvshare">Share (e-mail or message)</button><button type="button" class="btn" id="rvwipe" style="color:#a30000">Erase all my comments</button></div><p class="hint">Comments: <b id="rvn2"></b>. They are also kept on this phone, so nothing is lost if you close the page.</p></div>';
+      var w2 = st.querySelector('#rvwho2'); w2.addEventListener('input', function(){ who = w2.value; save(); });
+      st.querySelector('#rvn2').textContent = count();
+      var wp = st.querySelector('#rvwipe'), armed = false; wp.addEventListener('click', function(){ if (!armed) { armed = true; wp.textContent = 'Tap again to erase everything'; return; } C = {}; M = {}; IMP = []; who = ''; save(); saveImp(); S.step = 0; S.sub = 0; S.roles = {}; view(); window.scrollTo(0, 0); });
+      st.querySelectorAll('[data-rv]').forEach(function(bt){ bt.addEventListener('click', function(){ who = w2.value; save(); window.__rvOpen(bt.dataset.rv); }); });
     }
+    if (STEPS[S.step] === 'review') { bar(); navbar(); return; }
     var h1 = st.querySelector('h1'); if (h1) { var d = document.createElement('div'); d.className = 'rvhost'; h1.insertAdjacentElement('afterend', d); addBox(d, 'Whole screen: ' + h1.textContent); }
     st.querySelectorAll('.card, .note').forEach(function(c){ var t = snip(c); if (!t) return; var d = document.createElement('div'); d.className = 'rvhost'; c.appendChild(d); addBox(d, t); });
     var role = st.querySelector('.big'); if (role) { var d2 = document.createElement('div'); d2.className = 'rvhost'; role.insertAdjacentElement('afterend', d2); addBox(d2, 'The four role buttons'); }
@@ -684,13 +689,14 @@ if (REVIEW) (function(){
   document.body.insertBefore(top, document.body.firstChild);
   function data(){ var a = []; Object.keys(C).forEach(function(k){ if (!C[k] || !C[k].trim()) return; var p = k.split(' || '); var mm = M[k] || {}; a.push({ screen: p[0], item: p.slice(1).join(' || '), comment: C[k].trim(), step: mm.step, sub: mm.sub, role: mm.role }); }); return { app: 'SQA Quick Fill review', version: BUILD, reviewer: who || '', date: iso, comments: a }; }
   function fname(){ return 'SQA-review-' + (who || 'reviewer').replace(/[^A-Za-z0-9]+/g, '-') + '-' + iso + '.json'; }
+  function clearMine(){ C = {}; M = {}; save(); bar(); }
   function report(){
     var lines = ['SQA Quick Fill review comments', 'Form version: ' + BUILD, 'Reviewer: ' + (who || '(name not given)'), 'Date: ' + iso, ''];
     var n = 0; Object.keys(C).forEach(function(k){ if (!C[k] || !C[k].trim()) return; n++; var p = k.split(' || '); lines.push(n + '. Screen: ' + p[0], '   Item: ' + p.slice(1).join(' || '), '   Comment: ' + C[k].trim().replace(/\n/g, '\n   '), ''); });
     if (!n) lines.push('(no comments yet)');
     return lines.join('\n');
   }
-  document.getElementById('rvcount').addEventListener('click', function(){
+  function openPanel(act){ if (document.getElementById('rvpanel')) return;
     var p = document.createElement('div'); p.id = 'rvpanel';
     p.innerHTML = '<h1>Your comments</h1><label>Your name</label><input id="rvwho" value="' + esc(who) + '" placeholder="Name"><textarea id="rvtxt" readonly></textarea><div class="row"><button type="button" id="rvpdf">Save PDF with screens</button><button type="button" id="rvsave">Save file</button><button type="button" id="rvshare">Share</button><button type="button" id="rvcopy">Copy text</button><button type="button" id="rvload">Load a comments file</button><button type="button" id="rvclose">Back to form</button></div><input type="file" id="rvfile" accept=".json,application/json" hidden><p class="hint" id="rvmsg"></p>';
     document.body.appendChild(p);
@@ -699,8 +705,8 @@ if (REVIEW) (function(){
     var m = p.querySelector('#rvmsg');
     p.querySelector('#rvcopy').onclick = function(){ tx.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} if (navigator.clipboard) navigator.clipboard.writeText(tx.value).then(function(){ m.textContent = 'Copied. Paste it into an e-mail or message.'; }, function(){ m.textContent = ok ? 'Copied.' : 'Select the text and copy it.'; }); else m.textContent = ok ? 'Copied.' : 'Select the text and copy it.'; };
     function blobFile(){ return new File([JSON.stringify(data(), null, 2)], fname(), { type: 'application/json' }); }
-    p.querySelector('#rvsave').onclick = function(){ var f = blobFile(), a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); m.textContent = 'Saved as ' + f.name + '. Send this file back.'; };
-    p.querySelector('#rvshare').onclick = function(){ var f = window.__rvpdf || blobFile(); if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: 'SQA review comments' }).catch(function(){}); else if (navigator.share) navigator.share({ title: 'SQA review comments', text: tx.value }).catch(function(){}); else m.textContent = 'Sharing is not available here. Use Save file.'; };
+    p.querySelector('#rvsave').onclick = function(){ var f = blobFile(), a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); window.__rvjson = f; clearMine(); m.textContent = 'Saved as ' + f.name + '. Send this file back. Your comments were cleared from this page.'; };
+    p.querySelector('#rvshare').onclick = function(){ var f = window.__rvpdf || window.__rvjson || blobFile(); if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: 'SQA review comments' }).then(function(){ clearMine(); m.textContent = 'Sent. Your comments were cleared from this page.'; }).catch(function(){}); else if (navigator.share) navigator.share({ title: 'SQA review comments', text: tx.value }).catch(function(){}); else m.textContent = 'Sharing is not available here. Use Save file.'; };
 
     function loadH2C(cb){ if (window.html2canvas) return cb(); var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'; s.onload = cb; s.onerror = function(){ m.textContent = 'Could not load the screenshot tool. Check the internet and try again, or use Save file.'; }; document.head.appendChild(s); }
     p.querySelector('#rvpdf').onclick = function(){
@@ -726,15 +732,17 @@ if (REVIEW) (function(){
             }); }); }); });
         }).then(function(bytes){ var f = new File([bytes], fname().replace(/\.json$/, '.pdf'), { type: 'application/pdf' });
           var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
-          m.textContent = 'Saved ' + f.name + '. Send this file back.';
-          window.__rvpdf = f; })
+          window.__rvpdf = f; clearMine(); m.textContent = 'Saved ' + f.name + '. Send this file back. Your comments were cleared from this page.'; })
         .catch(function(e){ CAP = false; p.style.display = ''; S.roles = keep.roles; S.step = keep.step; S.sub = keep.sub; view(); m.textContent = 'Could not make the PDF (' + (e && e.message ? e.message : e) + '). Use Save file instead.'; });
       });
     };
     p.querySelector('#rvload').onclick = function(){ p.querySelector('#rvfile').click(); };
     p.querySelector('#rvfile').onchange = function(e){ var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function(){ try { var d = JSON.parse(rd.result); var n = 0; (d.comments || []).forEach(function(c){ IMP.push({ who: d.reviewer, screen: c.screen, item: c.item, comment: c.comment, step: c.step, sub: c.sub, role: c.role }); n++; }); saveImp(); NI = 0; p.remove(); go(0); return; m.textContent = 'Loaded ' + n + ' comments from ' + (d.reviewer || 'a reviewer') + '. They show under each item.'; } catch (x) { m.textContent = 'That file could not be read.'; } }; rd.readAsText(f); };
     p.querySelector('#rvclose').onclick = function(){ p.remove(); view(); };
-  });
+    if (act) p.querySelector('#' + act).click();
+  }
+  document.getElementById('rvcount').addEventListener('click', function(){ openPanel(); });
+  window.__rvOpen = openPanel;
 })();
 
 view();
